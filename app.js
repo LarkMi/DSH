@@ -3,6 +3,14 @@
 const API_BASE = '';
 const SEED = 'data/latest.json';
 
+const NAMES = {
+  sz002714: '牧原股份', sz002124: '天邦食品', sh603477: '巨星农牧',
+  sh600975: '新五丰', sh605296: '神农集团', sz001201: '东瑞股份',
+  sz002157: '正邦科技', sz000876: '新希望', sz002567: '唐人神',
+};
+const CODES = Object.keys(NAMES);
+const M = 'sz002714';
+
 const $ = (id) => document.getElementById(id);
 
 function fmtTime(iso) {
@@ -58,19 +66,22 @@ function render(data, offline = false) {
   `).join('');
 }
 
+async function getJson(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('http ' + res.status);
+  return res.json();
+}
+
 async function load() {
   try {
     const url = API_BASE ? `${API_BASE}/api/ranking` : SEED;
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) throw new Error('http ' + res.status);
-    const data = await res.json();
+    const data = await getJson(url);
     if (data.error) throw new Error(data.error);
     render(data, false);
   } catch (err) {
     console.error(err);
     try {
-      const res = await fetch(SEED, { cache: 'no-store' });
-      render(await res.json(), true);
+      render(await getJson(SEED), true);
     } catch (e) {
       $('updated').textContent = '加载失败：' + err.message;
       $('dot').className = 'dot off';
@@ -78,5 +89,153 @@ async function load() {
   }
 }
 
+// ---------- 本页更新：腾讯行情 script 注入，无 CORS ----------
+function shanghaiNow() {
+  const d = new Date(Date.now() + 8 * 3600 * 1000);
+  const date = d.toISOString().slice(0, 10);
+  const time = d.toISOString().slice(11, 19);
+  return { date, iso: `${date}T${time}+08:00` };
+}
+
+function loadTencentQuotes() {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://qt.gtimg.cn/q=' + CODES.join(',') + '&_=' + Date.now();
+    script.async = true;
+    let settled = false;
+    const finish = (fn, val) => {
+      if (settled) return;
+      settled = true;
+      script.remove();
+      fn(val);
+    };
+    script.onload = () => {
+      const quotes = {};
+      for (const code of CODES) {
+        const raw = window['v_' + code];
+        if (typeof raw !== 'string') continue;
+        const p = raw.split('~');
+        const price = parseFloat(p[3]);
+        const prev = parseFloat(p[4]);
+        if (Number.isFinite(price) && price > 0) {
+          quotes[code] = {
+            price,
+            change_pct: Number.isFinite(prev) && prev > 0 ? (price / prev - 1) * 100 : null,
+          };
+        }
+      }
+      if (Object.keys(quotes).length >= 7) finish(resolve, quotes);
+      else finish(reject, new Error('腾讯行情返回不完整'));
+    };
+    script.onerror = () => finish(reject, new Error('腾讯行情加载失败'));
+    document.head.appendChild(script);
+    setTimeout(() => finish(reject, new Error('腾讯行情超时')), 10000);
+  });
+}
+
+function rankPct(values) {
+  const items = Object.entries(values).filter(([, v]) => v !== null && Number.isFinite(v));
+  items.sort((a, b) => a[1] - b[1]);
+  const n = items.length;
+  const out = {};
+  let i = 0;
+  while (i < n) {
+    let j = i;
+    while (j + 1 < n && items[j + 1][1] === items[i][1]) j++;
+    const r = ((i + 1) + (j + 1)) / 2 / n;
+    for (let k = i; k <= j; k++) out[items[k][0]] = r;
+    i = j + 1;
+  }
+  return out;
+}
+
+function changePct(series, n) {
+  if (!series || series.length <= n) return null;
+  const prev = series[series.length - 1 - n];
+  return prev ? series[series.length - 1] / prev - 1 : null;
+}
+
+function appendHistory(history, quotes, date) {
+  const h = JSON.parse(JSON.stringify(history));
+  for (const code of CODES) if (!h.prices[code]) h.prices[code] = [];
+  const last = h.dates[h.dates.length - 1];
+  if (last === date) {
+    for (const code of CODES) {
+      if (quotes[code]) h.prices[code][h.prices[code].length - 1] = quotes[code].price;
+    }
+  } else {
+    h.dates.push(date);
+    for (const code of CODES) {
+      const arr = h.prices[code];
+      arr.push(quotes[code] ? quotes[code].price : arr[arr.length - 1]);
+    }
+  }
+  return h;
+}
+
+function compute(history, quotes) {
+  const m = history.prices[M] || [];
+  const r20 = {}, r40 = {}, above = {};
+  for (const code of CODES) {
+    const s = history.prices[code] || [];
+    const rel = s.map((p, k) => (m[k] ? p / m[k] : null));
+    r20[code] = changePct(rel, 20);
+    r40[code] = changePct(rel, 40);
+    const ma = s.slice(-20).reduce((a, b) => a + b, 0) / Math.min(20, s.length);
+    above[code] = s[s.length - 1] > ma;
+  }
+  const a = rankPct(r20), b = rankPct(r40);
+  const rows = CODES.map(code => {
+    const q = quotes[code] || {};
+    return {
+      code,
+      name: NAMES[code],
+      price: q.price ?? history.prices[code][history.prices[code].length - 1],
+      change_pct: q.change_pct != null ? +q.change_pct.toFixed(2) : null,
+      r20: r20[code] != null ? +(r20[code] * 100).toFixed(2) : null,
+      r40: r40[code] != null ? +(r40[code] * 100).toFixed(2) : null,
+      score: +((a[code] + b[code]) / 2).toFixed(3),
+      above_ma20: !!above[code],
+    };
+  });
+  rows.sort((x, y) => y.score - x.score);
+  rows.forEach((r, i) => { r.rank = i + 1; });
+  const t = shanghaiNow();
+  return {
+    updated_at: t.iso,
+    source: '腾讯行情 · 本页更新',
+    breadth: +(rows.filter(r => r.above_ma20).length / rows.length * 100).toFixed(1),
+    top: rows[0].name,
+    ranking: rows,
+  };
+}
+
+let historyCache = null;
+
+async function refreshLocal() {
+  const btn = $('refreshBtn');
+  const note = $('localNote');
+  btn.disabled = true;
+  btn.textContent = '更新中…';
+  note.textContent = '';
+  try {
+    if (!historyCache) historyCache = await getJson('data/history.json?t=' + Date.now());
+    const quotes = await loadTencentQuotes();
+    const t = shanghaiNow();
+    const next = appendHistory(historyCache, quotes, t.date);
+    const data = compute(next, quotes);
+    historyCache = next;
+    render(data, false);
+    note.textContent = '已更新当前页面（未写入仓库）；要持久化请点右侧 GitHub Action。';
+  } catch (err) {
+    console.error(err);
+    note.textContent = '更新失败：' + err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '更新行情（本页）';
+  }
+}
+
+$('refreshBtn').addEventListener('click', refreshLocal);
 load();
 setInterval(load, 60_000);
