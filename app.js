@@ -210,6 +210,92 @@ function compute(history, quotes) {
   };
 }
 
+function scoreAt(history, idx) {
+  const m = history.prices[M] || [];
+  const r20 = {}, r40 = {};
+  for (const code of CODES) {
+    const s = history.prices[code] || [];
+    if (idx < 40 || !m[idx] || !m[idx - 20] || !m[idx - 40]) continue;
+    const relNow = s[idx] / m[idx];
+    const rel20 = s[idx - 20] / m[idx - 20];
+    const rel40 = s[idx - 40] / m[idx - 40];
+    r20[code] = relNow / rel20 - 1;
+    r40[code] = relNow / rel40 - 1;
+  }
+  const a = rankPct(r20), b = rankPct(r40);
+  const out = {};
+  for (const code of CODES) {
+    if (a[code] != null && b[code] != null) out[code] = (a[code] + b[code]) / 2;
+  }
+  return out;
+}
+
+function shortDate(s) {
+  return s ? s.slice(5).replace('-', '/') : '';
+}
+
+function renderTrend(history, days = 10) {
+  const end = history.dates.length - 1;
+  const start = Math.max(40, end - days + 1);
+  const idxs = [];
+  for (let i = start; i <= end; i++) idxs.push(i);
+  if (idxs.length < 2) {
+    $('trendRange').textContent = '数据不足';
+    return;
+  }
+  const seriesByDate = idxs.map(i => scoreAt(history, i));
+  const dates = idxs.map(i => history.dates[i]);
+  const lastScores = seriesByDate[seriesByDate.length - 1] || {};
+  const codes = CODES.filter(c => lastScores[c] != null)
+    .sort((a, b) => lastScores[b] - lastScores[a]);
+
+  const palette = ['#8fa08e', '#8fa3b5', '#bf8f7d', '#c9b79c', '#a99aa6', '#9aab9a', '#b0a6a0', '#8d9d9a', '#c2a68f'];
+  $('trendRange').textContent = `${shortDate(dates[0])}—${shortDate(dates[dates.length - 1])} · ${idxs.length}个交易日`;
+
+  $('trendGrid').innerHTML = codes.map((code, i) => {
+    const vals = seriesByDate.map(s => s[code]).filter(v => v != null);
+    const first = vals[0], last = vals[vals.length - 1];
+    const delta = last - first;
+    const color = palette[i % palette.length];
+    const w = 100, h = 30, pad = 3;
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    const span = (hi - lo) || 1;
+    const pts = vals.map((v, k) => {
+      const x = pad + k * (w - 2 * pad) / Math.max(1, vals.length - 1);
+      const y = h - pad - (v - lo) / span * (h - 2 * pad);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    const dirClass = delta > 0.0001 ? 'up' : (delta < -0.0001 ? 'down' : '');
+    return `
+      <div class="trend-card">
+        <div class="trend-top">
+          <span class="name">${NAMES[code]}</span>
+          <span class="score">${last.toFixed(3)}</span>
+        </div>
+        <div class="trend-meta">
+          <span class="${dirClass}">${delta >= 0 ? '+' : ''}${delta.toFixed(3)}</span>
+          <span>${shortDate(dates[0])} → ${shortDate(dates[dates.length - 1])}</span>
+        </div>
+        <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-label="${NAMES[code]}评分走势">
+          <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></polyline>
+          <circle cx="${pts.split(' ').pop().split(',')[0]}" cy="${pts.split(' ').pop().split(',')[1]}" r="1.8" fill="${color}"></circle>
+        </svg>
+      </div>
+    `;
+  }).join('');
+}
+
+async function loadTrend() {
+  try {
+    const h = await getJson('data/history.json?t=' + Date.now());
+    historyCache = h;
+    renderTrend(h);
+  } catch (err) {
+    console.error(err);
+    $('trendRange').textContent = '历史数据不可用';
+  }
+}
+
 let historyCache = null;
 
 async function refreshLocal() {
@@ -225,6 +311,7 @@ async function refreshLocal() {
     const next = appendHistory(historyCache, quotes, t.date);
     const data = compute(next, quotes);
     historyCache = next;
+    renderTrend(next);
     render(data, false);
     note.textContent = '已更新当前页面（未写入仓库）；要持久化请点右侧 GitHub Action。';
   } catch (err) {
@@ -237,5 +324,6 @@ async function refreshLocal() {
 }
 
 $('refreshBtn').addEventListener('click', refreshLocal);
+loadTrend();
 load();
 setInterval(load, 60_000);

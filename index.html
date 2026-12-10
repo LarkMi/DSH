@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
@@ -12,7 +12,7 @@
       <div>
         <p class="eyebrow">PIG SCORE · 20+40</p>
         <h1>猪企相对动量评分</h1>
-        <p class="sub">9只池 · 20日/40日相对市值变化 · 每15分钟更新</p>
+        <p class="sub">9只池 · 20日/40日相对市值变化 · 手动更新 / 可接15分钟</p>
       </div>
       <div class="status">
         <span id="dot" class="dot"></span>
@@ -34,7 +34,7 @@
       <div class="card">
         <span class="label">数据源</span>
         <strong id="source">—</strong>
-        <span class="muted">15分钟 · 免费行情</span>
+        <span class="muted">免费行情 · 手动/15分钟</span>
       </div>
     </section>
 
@@ -44,6 +44,14 @@
          target="_blank" rel="noopener">运行 GitHub Action（写入仓库）</a>
       <span id="localNote" class="muted"></span>
     </div>
+
+    <section class="panel trend-panel">
+      <div class="panel-head">
+        <h2>10日评分变化</h2>
+        <span class="muted" id="trendRange">—</span>
+      </div>
+      <div id="trendGrid" class="trend-grid"></div>
+    </section>
 
     <section class="panel">
       <div class="panel-head">
@@ -77,3 +85,4 @@
   <script src="app.js"></script>
 </body>
 </html>
+
