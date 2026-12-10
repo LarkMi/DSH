@@ -16,6 +16,12 @@ CODES = list(NAMES)
 M = 'sz002714'
 
 
+def quote_time_iso(raw):
+    if raw and re.fullmatch(r'\d{14}', raw):
+        return '%s-%s-%sT%s:%s:%s+08:00' % (raw[:4], raw[4:6], raw[6:8], raw[8:10], raw[10:12], raw[12:14])
+    return None
+
+
 def _parse_tencent(raw):
     quotes = {}
     for code, body in re.findall(r'v_(\w+)="([^"]*)"', raw):
@@ -31,6 +37,7 @@ def _parse_tencent(raw):
                 'price': price,
                 'prev': prev if prev > 0 else None,
                 'change_pct': (price / prev - 1) * 100 if prev > 0 else None,
+                'time': quote_time_iso(p[30]) if len(p) > 30 else None,
             }
     return quotes
 
@@ -46,10 +53,14 @@ def _parse_sina(raw):
         except ValueError:
             continue
         if price > 0:
+            t = None
+            if len(p) > 31 and p[30] and p[31]:
+                t = '%sT%s+08:00' % (p[30], p[31])
             quotes[code] = {
                 'price': price,
                 'prev': prev if prev > 0 else None,
                 'change_pct': (price / prev - 1) * 100 if prev > 0 else None,
+                'time': t,
             }
     return quotes
 
@@ -150,8 +161,10 @@ def main():
     for i, r in enumerate(rows, 1):
         r['rank'] = i
 
+    times = [q['time'] for q in quotes.values() if q.get('time')]
     latest = {
         'updated_at': now.strftime('%Y-%m-%dT%H:%M:%S+08:00'),
+        'price_time': max(times) if times else None,
         'source': '腾讯行情 · GitHub Actions 手动更新',
         'breadth': round(sum(1 for r in rows if r['above_ma20']) / len(rows) * 100, 1),
         'top': rows[0]['name'],

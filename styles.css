@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --bg: #f3efe8;
   --bg-2: #e9e2d8;
   --panel: #fbf8f2;
@@ -31,7 +31,8 @@ body {
 .eyebrow { margin: 0 0 8px; letter-spacing: .18em; font-size: 11px; color: var(--sage-deep); }
 h1 { margin: 0; font-size: 34px; letter-spacing: -.02em; font-weight: 650; }
 .sub { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
-.status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+#priceTime { color: var(--sage-deep); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sage); box-shadow: 0 0 0 4px rgba(143,160,142,.14); }
 .dot.off { background: var(--clay); box-shadow: 0 0 0 4px rgba(191,143,125,.14); }
 
@@ -139,3 +140,4 @@ tbody tr:hover { background: rgba(143, 163, 181, .08); }
   .sub { font-size: 12.5px; }
   .trend-top .name { font-size: 12.5px; }
 }
+

@@ -1,4 +1,4 @@
-import os, sys, json
+﻿import os, sys, json
 import pandas as pd
 import numpy as np
 
@@ -58,4 +58,5 @@ with open(os.path.join(DATA, 'history.json'), 'w', encoding='utf-8') as f:
     json.dump(history, f, ensure_ascii=False)
 print('latest', latest['updated_at'], 'top', latest['top'], 'breadth', latest['breadth'])
 print('history', len(history['dates']), history['dates'][0], history['dates'][-1])
+
 

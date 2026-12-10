@@ -75,6 +75,7 @@ async function fetchQuotes() {
         price,
         prev: Number.isFinite(prev) ? prev : null,
         change_pct: Number.isFinite(prev) && prev > 0 ? (price / prev - 1) * 100 : null,
+        time: /^\d{14}$/.test(parts[30] || '') ? `${parts[30].slice(0,4)}-${parts[30].slice(4,6)}-${parts[30].slice(6,8)}T${parts[30].slice(8,10)}:${parts[30].slice(10,12)}:${parts[30].slice(12,14)}+08:00` : null,
       };
     }
   }
@@ -147,8 +148,10 @@ function computeRanking(history, quotes) {
   rows.forEach((r, i) => { r.rank = i + 1; });
   const breadth = rows.filter(r => r.above_ma20).length / rows.length * 100;
   const t = shanghai();
+  const times = Object.values(quotes).map(q => q.time).filter(Boolean).sort();
   return {
     updated_at: `${t.date}T${String(t.hh).padStart(2, '0')}:${String(t.mm).padStart(2, '0')}:00+08:00`,
+    price_time: times.length ? times[times.length - 1] : null,
     source: '腾讯行情 · 15分钟',
     breadth: +breadth.toFixed(1),
     top: rows[0]?.name || null,

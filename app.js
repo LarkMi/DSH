@@ -37,7 +37,8 @@ function pct(v) {
 
 function render(data, offline = false) {
   const rows = data.ranking || [];
-  $('updated').textContent = `${fmtTime(data.updated_at)}${offline ? ' · 离线种子' : ''}`;
+  $('updated').textContent = `更新 ${fmtTime(data.updated_at)}${offline ? ' · 离线种子' : ''}`;
+  $('priceTime').textContent = `行情 ${fmtTime(data.price_time || data.updated_at)}`;
   $('dot').className = 'dot' + (offline ? ' off' : '');
   $('source').textContent = data.source || '—';
   $('topName').textContent = data.top || rows[0]?.name || '—';
@@ -90,6 +91,11 @@ async function load() {
 }
 
 // ---------- 本页更新：腾讯行情 script 注入，无 CORS ----------
+function quoteIso(raw) {
+  if (!raw || !/^\d{14}$/.test(raw)) return null;
+  return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}T${raw.slice(8, 10)}:${raw.slice(10, 12)}:${raw.slice(12, 14)}+08:00`;
+}
+
 function shanghaiNow() {
   const d = new Date(Date.now() + 8 * 3600 * 1000);
   const date = d.toISOString().slice(0, 10);
@@ -121,6 +127,7 @@ function loadTencentQuotes() {
           quotes[code] = {
             price,
             change_pct: Number.isFinite(prev) && prev > 0 ? (price / prev - 1) * 100 : null,
+            time: quoteIso(p[30]),
           };
         }
       }
@@ -201,8 +208,10 @@ function compute(history, quotes) {
   rows.sort((x, y) => y.score - x.score);
   rows.forEach((r, i) => { r.rank = i + 1; });
   const t = shanghaiNow();
+  const times = Object.values(quotes).map(q => q.time).filter(Boolean).sort();
   return {
     updated_at: t.iso,
+    price_time: times.length ? times[times.length - 1] : null,
     source: '腾讯行情 · 本页更新',
     breadth: +(rows.filter(r => r.above_ma20).length / rows.length * 100).toFixed(1),
     top: rows[0].name,
@@ -327,3 +336,4 @@ $('refreshBtn').addEventListener('click', refreshLocal);
 loadTrend();
 load();
 setInterval(load, 60_000);
+
