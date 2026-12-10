@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>猪企 20+40 评分看板</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">PIG SCORE · 20+40</p>
+        <h1>猪企相对动量评分</h1>
+        <p class="sub">9只池 · 20日/40日相对市值变化 · 每15分钟更新</p>
+      </div>
+      <div class="status">
+        <span id="dot" class="dot"></span>
+        <span id="updated">加载中…</span>
+      </div>
+    </header>
+
+    <section class="cards">
+      <div class="card">
+        <span class="label">当前第1</span>
+        <strong id="topName">—</strong>
+        <span id="topScore" class="muted">—</span>
+      </div>
+      <div class="card">
+        <span class="label">市场宽度</span>
+        <strong id="breadth">—</strong>
+        <span id="mode" class="muted">—</span>
+      </div>
+      <div class="card">
+        <span class="label">数据源</span>
+        <strong id="source">—</strong>
+        <span class="muted">15分钟 · 免费行情</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>最新排名</h2>
+        <span class="muted" id="count">—</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>标的</th>
+              <th class="num">价格</th>
+              <th class="num">涨跌幅</th>
+              <th class="num">20日</th>
+              <th class="num">40日</th>
+              <th>评分</th>
+              <th class="num">MA20</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="foot">
+      评分 = 20日/40日相对市值变化的横截面排名平均；评分是排名，不是绝对涨跌。
+      数据仅供研究，不构成投资建议。
+    </p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

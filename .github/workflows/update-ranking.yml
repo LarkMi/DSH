@@ -1,0 +1,40 @@
+name: Update pig ranking
+
+on:
+  workflow_dispatch:
+  # 如果以后想自动跑，取消下面两行注释；GitHub 的定时任务不保证精确到15分钟。
+  # schedule:
+  #   - cron: '*/15 1-7 * * 1-5'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-pig-ranking
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Fetch quotes and compute ranking
+        run: python scripts/update_ranking.py
+
+      - name: Commit updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/latest.json data/history.json
+          if git diff --cached --quiet; then
+            echo "No data change"
+          else
+            git commit -m "chore: update pig ranking"
+            git push
+          fi

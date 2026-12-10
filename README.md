@@ -1,0 +1,156 @@
+﻿# 猪企 20+40 评分看板
+
+9只猪企的相对动量评分看板：
+
+- **20日/40日**相对市值变化 → 横截面排名 → 平均分；
+- **只用 GitHub 账号也能跑**：Pages 展示 + Actions 手动触发更新；
+- 想自动每15分钟：加 Cloudflare Worker（可选）；
+- 宽度<30% 时提示“防御：切牧原”。
+
+> 评分是排名，不是绝对涨跌；仅供研究，不构成投资建议。
+
+## 目录
+
+```
+猪企评分看板/
+├─ index.html          # GitHub Pages 首页
+├─ styles.css
+├─ app.js              # 前端：读 data/latest.json，60秒刷新
+├─ data/
+│  ├─ latest.json      # 最新排名
+│  └─ history.json     # 历史收盘，供更新脚本使用
+├─ scripts/
+│  ├─ build_seed.py    # 重新生成初始 data/*.json
+│  └─ update_ranking.py # 抓行情、算评分、更新 data/*.json
+├─ .github/workflows/
+│  └─ update-ranking.yml # 手动触发（可改定时）
+└─ worker/             # 可选：Cloudflare 自动15分钟
+   ├─ wrangler.toml
+   └─ src/index.js
+```
+
+## 方案A：只用 GitHub（手动更新，推荐先用）
+
+1. 新建 GitHub 仓库；
+2. 把本目录**全部内容**（包括 `.github`）放到仓库根目录；
+3. Settings → Pages → Deploy from a branch → `main` / `root`；
+4. 打开仓库的 **Actions** 标签 → 左侧 **Update pig ranking** → **Run workflow**；
+5. 等 1—2 分钟，Action 会抓最新行情、提交 `data/latest.json`，Pages 自动重建；
+6. 刷新页面即可看到最新排名。
+
+> 每次想更新，点一次 **Run workflow** 即可；不需要服务器、不需要 Cloudflare。
+
+## 本地预览
+
+```bash
+cd 猪企评分看板
+python -m http.server 8000
+# 打开 http://localhost:8000
+```
+
+页面读取 `data/latest.json`；执行过 `scripts/update_ranking.py` 后就是最新数据。
+
+## 方案B：Cloudflare 自动15分钟（可选）
+
+### 部署 Cloudflare Worker
+
+### 1. 安装并登录
+
+```bash
+cd worker
+npx wrangler login
+```
+
+### 2. 创建 KV
+
+```bash
+npx wrangler kv namespace create SCORE_KV
+```
+
+把输出里的 `id` 填到 `wrangler.toml`：
+
+```toml
+[[kv_namespaces]]
+binding = "SCORE_KV"
+id = "你的KV_ID"
+```
+
+### 3. 部署
+
+```bash
+npx wrangler deploy
+```
+
+记下输出的 Worker URL，例如：
+
+```
+https://pig-score-api.yourname.workers.dev
+```
+
+### 4. 初始化历史数据
+
+```bash
+npx wrangler kv key put --binding=SCORE_KV history --path=../data/history.json --remote
+```
+
+可选：同时写入最新快照
+
+```bash
+npx wrangler kv key put --binding=SCORE_KV latest --path=../data/latest.json --remote
+```
+
+### 5. 前端接 Worker
+
+编辑 `app.js` 第一行：
+
+```js
+const API_BASE = 'https://pig-score-api.yourname.workers.dev';
+```
+
+提交到 GitHub，Pages 自动更新。
+
+### 6. 验证
+
+```bash
+curl https://pig-score-api.yourname.workers.dev/api/health
+curl https://pig-score-api.yourname.workers.dev/api/ranking
+```
+
+## 更新频率
+
+- Cron：`*/15 1-7 * * 1-5`（UTC）；
+- Worker 内部再判断北京时间：
+  - 09:25—11:35
+  - 12:55—15:05
+- 非交易时段不抓价、不写 KV；
+- 页面每60秒读一次 Worker 缓存，不直接打行情源。
+
+## 免费源的限制
+
+- 腾讯行情免费、无 SLA；可能偶发空数据/限流；
+- 15分钟是免费源下较稳的频率，5分钟容易触发限制；
+- Worker 会保留上一次成功数据；失败时页面显示旧时间和“离线”状态；
+- 生产/商用请换付费数据源，并确认接口条款。
+
+## 重新生成种子
+
+```bash
+python scripts/build_seed.py
+```
+
+依赖同目录上级的 `ETF_单标的_多窗口相对_20261209/data/日线_最新.csv`。
+
+## 评分口径
+
+对每只股票：
+
+```
+r20 = P(t) / P(t-20) - 1
+r40 = P(t) / P(t-40) - 1
+score = (rank(r20) + rank(r40)) / 2
+```
+
+- 用股价相对走势代替相对市值（股本不变假设）；
+- 相对牧原的基准在变化率中会约掉，因此等价于自身20/40日动量排名；
+- 宽度 = 9只中收盘价站上MA20的比例。
+
