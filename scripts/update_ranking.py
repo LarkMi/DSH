@@ -113,10 +113,12 @@ def rank_pct(values):
 def main():
     tz = timezone(timedelta(hours=8))
     now = datetime.now(tz)
-    today = now.strftime('%Y-%m-%d')
+    quotes = fetch_quotes()
+    times = [q['time'] for q in quotes.values() if q.get('time')]
+    # 以行情自身日期为准，周末/收盘后运行不会误加非交易日
+    today = max(times)[:10] if times else now.strftime('%Y-%m-%d')
 
     history = json.loads(HISTORY.read_text(encoding='utf-8'))
-    quotes = fetch_quotes()
 
     last = history['dates'][-1] if history['dates'] else None
     if last == today:
@@ -161,7 +163,6 @@ def main():
     for i, r in enumerate(rows, 1):
         r['rank'] = i
 
-    times = [q['time'] for q in quotes.values() if q.get('time')]
     latest = {
         'updated_at': now.strftime('%Y-%m-%dT%H:%M:%S+08:00'),
         'price_time': max(times) if times else None,
