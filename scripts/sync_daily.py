@@ -43,7 +43,7 @@ now = datetime.now(timezone(timedelta(hours=8)))
 latest = {
     'updated_at': now.strftime('%Y-%m-%dT%H:%M:%S+08:00'),
     'price_time': d.strftime('%Y-%m-%dT16:15:00+08:00'),
-    'source': '新浪日线 · 同步至2026-12-18',
+    'source': '新浪日线 · 同步至' + d.strftime('%Y-%m-%d'),
     'breadth': round(float((close.loc[d] > ma20.loc[d]).mean()) * 100, 1),
     'top': rows[0]['name'], 'ranking': rows,
 }
