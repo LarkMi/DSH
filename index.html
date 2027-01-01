@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>猪企 20+40 评分看板</title>
+  <title>猪企三阶段评分看板</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <main class="wrap">
     <header class="hero">
       <div>
-        <p class="eyebrow">PIG SCORE · 20+40</p>
-        <h1>猪企相对动量评分</h1>
-        <p class="sub">9只池 · 20日/40日相对市值变化 · 手动更新 / 可接15分钟</p>
+        <p class="eyebrow">PIG SCORE · 3-STAGE</p>
+        <h1>猪企三阶段趋势看板</h1>
+        <p class="sub">等权60日/20日动量选择窗口 · 20+40 / 40+60 / 60+120 · 宽度&lt;30%空仓</p>
       </div>
       <div class="status">
         <span id="dot" class="dot"></span>
@@ -23,9 +23,14 @@
 
     <section class="cards">
       <div class="card">
-        <span class="label">当前第1</span>
+        <span class="label">当前目标</span>
         <strong id="topName">—</strong>
         <span id="topScore" class="muted">—</span>
+      </div>
+      <div class="card">
+        <span class="label">当前阶段</span>
+        <strong id="stageName">—</strong>
+        <span id="stageRule" class="muted">—</span>
       </div>
       <div class="card">
         <span class="label">市场宽度</span>
@@ -35,7 +40,7 @@
       <div class="card">
         <span class="label">数据源</span>
         <strong id="source">—</strong>
-        <span class="muted">免费行情 · 手动/15分钟</span>
+        <span class="muted">三阶段 · 确认2天</span>
       </div>
     </section>
 
@@ -56,7 +61,7 @@
 
     <section class="panel">
       <div class="panel-head">
-        <h2>最新排名</h2>
+        <h2>最新排名 <span id="rankWindow" class="muted"></span></h2>
         <span class="muted" id="count">—</span>
       </div>
       <div class="table-wrap">
@@ -67,8 +72,8 @@
               <th>标的</th>
               <th class="num">价格</th>
               <th class="num">涨跌幅</th>
-              <th class="num">20日</th>
-              <th class="num">40日</th>
+              <th class="num" id="colR1">20日</th>
+              <th class="num" id="colR2">40日</th>
               <th>评分</th>
               <th class="num">MA20</th>
             </tr>
@@ -79,11 +84,10 @@
     </section>
 
     <p class="foot">
-      评分 = 20日/40日相对市值变化的横截面排名平均；评分是排名，不是绝对涨跌。
-      数据仅供研究，不构成投资建议。
+      三阶段规则：等权指数60日&gt;0且20日&gt;0 → 20+40；60日&gt;0但20日≤0 → 40+60；60日≤0 → 60+120。
+      宽度&lt;30%时空仓；连续2天确认。评分是排名，不是绝对涨跌，仅供研究。
     </p>
   </main>
   <script src="app.js"></script>
 </body>
 </html>
-

@@ -108,38 +108,56 @@ function appendHistory(history, quotes, date) {
       arr.push(quotes[code] ? quotes[code].price : prev);
     }
   }
-  if (h.dates.length > 160) {
-    h.dates = h.dates.slice(-160);
-    for (const code of CODES) h.prices[code] = h.prices[code].slice(-160);
+  if (h.dates.length > 180) {
+    h.dates = h.dates.slice(-180);
+    for (const code of CODES) h.prices[code] = h.prices[code].slice(-180);
   }
   return h;
 }
 
+function equalWeightMomentum(history) {
+  const n = history.dates.length;
+  const ew = [];
+  for (let k = 0; k < n; k++) {
+    let sum = 0, cnt = 0;
+    for (const code of CODES) {
+      const p = history.prices[code];
+      if (p && p[0] && p[k] != null) { sum += p[k] / p[0]; cnt++; }
+    }
+    ew.push(cnt ? sum / cnt : null);
+  }
+  return [pct(ew, 20), pct(ew, 60)];
+}
+
 function computeRanking(history, quotes) {
   const mSeries = history.prices[M] || [];
-  const r20 = {}, r40 = {}, ma20ok = {};
+  const [ew20, ew60] = equalWeightMomentum(history);
+  let w1, w2;
+  if (ew60 != null && ew60 > 0) { w1 = ew20 != null && ew20 > 0 ? 20 : 40; w2 = w1 === 20 ? 40 : 60; }
+  else { w1 = 60; w2 = 120; }
+  const r1 = {}, r2 = {}, ma20ok = {};
   for (const code of CODES) {
     const series = history.prices[code] || [];
     const rel = series.map((p, k) => (mSeries[k] ? p / mSeries[k] : null));
-    r20[code] = pct(rel, 20);
-    r40[code] = pct(rel, 40);
+    r1[code] = pct(rel, w1);
+    r2[code] = pct(rel, w2);
     const last = series[series.length - 1];
     const ma = series.slice(-20).reduce((a, b) => a + b, 0) / Math.min(20, series.length);
     ma20ok[code] = last > ma;
   }
-  const rank20 = percentileRanks(r20);
-  const rank40 = percentileRanks(r40);
+  const rank1 = percentileRanks(r1);
+  const rank2 = percentileRanks(r2);
   const rows = [];
   for (const code of CODES) {
-    const s = (rank20[code] + rank40[code]) / 2;
+    const s = (rank1[code] + rank2[code]) / 2;
     const q = quotes[code] || {};
     rows.push({
       code,
       name: NAMES[code],
       price: q.price ?? null,
       change_pct: q.change_pct != null ? +q.change_pct.toFixed(2) : null,
-      r20: r20[code] != null ? +(r20[code] * 100).toFixed(2) : null,
-      r40: r40[code] != null ? +(r40[code] * 100).toFixed(2) : null,
+      r1: r1[code] != null ? +(r1[code] * 100).toFixed(2) : null,
+      r2: r2[code] != null ? +(r2[code] * 100).toFixed(2) : null,
       score: +s.toFixed(3),
       above_ma20: !!ma20ok[code],
     });
@@ -147,13 +165,28 @@ function computeRanking(history, quotes) {
   rows.sort((a, b) => b.score - a.score);
   rows.forEach((r, i) => { r.rank = i + 1; });
   const breadth = rows.filter(r => r.above_ma20).length / rows.length * 100;
+  const defense = breadth < 30;
   const t = shanghai();
   const times = Object.values(quotes).map(q => q.time).filter(Boolean).sort();
+  const rule = (ew60 != null && ew60 > 0)
+    ? (ew20 != null && ew20 > 0 ? 'EW60>0且EW20>0 → 20+40' : 'EW60>0但EW20≤0 → 40+60')
+    : 'EW60≤0 → 60+120';
   return {
     updated_at: `${t.date}T${String(t.hh).padStart(2, '0')}:${String(t.mm).padStart(2, '0')}:00+08:00`,
     price_time: times.length ? times[times.length - 1] : null,
     source: '腾讯行情 · 15分钟',
+    algorithm: '三阶段',
+    window: `${w1}+${w2}`,
+    w1, w2,
+    stage_rule: rule,
+    ew20_pct: ew20 != null ? +(ew20 * 100).toFixed(2) : null,
+    ew60_pct: ew60 != null ? +(ew60 * 100).toFixed(2) : null,
+    threshold: 30,
+    confirm: 2,
     breadth: +breadth.toFixed(1),
+    defense,
+    target: defense ? '空仓' : rows[0]?.name || null,
+    target_code: defense ? null : rows[0]?.code || null,
     top: rows[0]?.name || null,
     ranking: rows,
   };
@@ -210,3 +243,4 @@ export default {
     return new Response('pig score api', { headers: CORS });
   },
 };
+

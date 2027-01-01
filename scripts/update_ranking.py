@@ -1,6 +1,7 @@
 import json, re, sys, urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from three_stage import compute_latest
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'data'
@@ -136,45 +137,16 @@ def main():
         for c in CODES:
             history['prices'][c] = history['prices'][c][-180:]
 
-    m = history['prices'][M]
-    r20, r40, above = {}, {}, {}
-    for c in CODES:
-        s = history['prices'][c]
-        rel = [s[k] / m[k] if m[k] else None for k in range(len(s))]
-        r20[c] = rel[-1] / rel[-21] - 1 if len(rel) > 21 and rel[-21] else None
-        r40[c] = rel[-1] / rel[-41] - 1 if len(rel) > 41 and rel[-41] else None
-        above[c] = s[-1] > sum(s[-20:]) / min(20, len(s))
-
-    a, b = rank_pct(r20), rank_pct(r40)
-    rows = []
-    for c in CODES:
-        q = quotes.get(c, {})
-        rows.append({
-            'code': c,
-            'name': NAMES[c],
-            'price': round(q.get('price', history['prices'][c][-1]), 2),
-            'change_pct': round(q['change_pct'], 2) if q.get('change_pct') is not None else None,
-            'r20': round(r20[c] * 100, 2) if r20[c] is not None else None,
-            'r40': round(r40[c] * 100, 2) if r40[c] is not None else None,
-            'score': round((a[c] + b[c]) / 2, 3),
-            'above_ma20': bool(above[c]),
-        })
-    rows.sort(key=lambda x: x['score'], reverse=True)
-    for i, r in enumerate(rows, 1):
-        r['rank'] = i
-
-    latest = {
-        'updated_at': now.strftime('%Y-%m-%dT%H:%M:%S+08:00'),
-        'price_time': max(times) if times else None,
-        'source': '腾讯行情 · GitHub Actions 手动更新',
-        'breadth': round(sum(1 for r in rows if r['above_ma20']) / len(rows) * 100, 1),
-        'top': rows[0]['name'],
-        'ranking': rows,
-    }
+    latest = compute_latest(
+        history, quotes,
+        now.strftime('%Y-%m-%dT%H:%M:%S+08:00'),
+        '腾讯行情 · GitHub Actions 手动更新',
+        max(times) if times else None,
+    )
 
     HISTORY.write_text(json.dumps(history, ensure_ascii=False), encoding='utf-8')
     LATEST.write_text(json.dumps(latest, ensure_ascii=False, indent=2), encoding='utf-8')
-    print('updated', latest['updated_at'], 'top', latest['top'], 'breadth', latest['breadth'])
+    print('updated', latest['updated_at'], 'window', latest['window'], 'target', latest['target'], 'breadth', latest['breadth'])
 
 
 if __name__ == '__main__':
