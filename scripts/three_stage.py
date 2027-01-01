@@ -41,16 +41,16 @@ def rank_pct(values):
 
 
 def equal_weight_momentum(history):
-    """等权组合的20日、60日涨幅；等权组合每日再平衡。"""
+    """等权组合的20日、60日涨幅；每日再平衡，权重与历史起点无关。"""
     n = len(history['dates'])
-    ew = []
-    for k in range(n):
-        vals = []
+    ew = [1.0]
+    for k in range(1, n):
+        rets = []
         for c in CODES:
             p = history['prices'][c]
-            if p and p[0] and k < len(p):
-                vals.append(p[k] / p[0])
-        ew.append(sum(vals) / len(vals) if vals else None)
+            if p and k < len(p) and p[k - 1]:
+                rets.append(p[k] / p[k - 1] - 1)
+        ew.append(ew[-1] * (1 + (sum(rets) / len(rets) if rets else 0)))
     return pct_change(ew, 20), pct_change(ew, 60)
 
 

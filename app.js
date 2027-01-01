@@ -69,14 +69,14 @@ function rankPct(values) {
 
 function equalWeightMomentum(history) {
   const n = history.dates.length;
-  const ew = [];
-  for (let k = 0; k < n; k++) {
+  const ew = [1];
+  for (let k = 1; k < n; k++) {
     let sum = 0, cnt = 0;
     for (const code of CODES) {
       const p = history.prices[code];
-      if (p && p[0] && p[k] != null) { sum += p[k] / p[0]; cnt++; }
+      if (p && p[k - 1] && p[k] != null) { sum += p[k] / p[k - 1] - 1; cnt++; }
     }
-    ew.push(cnt ? sum / cnt : null);
+    ew.push(ew[ew.length - 1] * (1 + (cnt ? sum / cnt : 0)));
   }
   return [changePct(ew, 20), changePct(ew, 60)];
 }
